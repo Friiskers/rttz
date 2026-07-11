@@ -1,0 +1,719 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RETURN TO THE ZONE — Server Doctrine</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --void:#0b0d09;
+    --panel:#12150f;
+    --panel-line:#242a1c;
+    --bone:#cdc6a8;
+    --bone-dim:#8c8770;
+    --rad:#c7d92c;
+    --rad-dim:#7c8a1c;
+    --rust:#a3521f;
+    --blood:#7a1f16;
+    --blood-bright:#c53d2b;
+  }
+
+  *{box-sizing:border-box;}
+  html{scroll-behavior:smooth;}
+
+  @media (prefers-reduced-motion: reduce){
+    *{animation-duration:0.001ms !important; animation-iteration-count:1 !important; transition-duration:0.001ms !important;}
+  }
+
+  body{
+    margin:0;
+    background:var(--void);
+    color:var(--bone);
+    font-family:'JetBrains Mono', monospace;
+    background-image:
+      radial-gradient(ellipse at 20% -10%, rgba(124,138,28,0.08), transparent 45%),
+      radial-gradient(ellipse at 100% 30%, rgba(122,31,22,0.10), transparent 40%);
+  }
+
+  /* film grain / static overlay */
+  .grain{
+    position:fixed; inset:0; pointer-events:none; z-index:500;
+    opacity:0.05; mix-blend-mode:overlay;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+
+  .scanlines{
+    position:fixed; inset:0; pointer-events:none; z-index:400;
+    background:repeating-linear-gradient(
+      to bottom,
+      rgba(0,0,0,0) 0px,
+      rgba(0,0,0,0) 2px,
+      rgba(0,0,0,0.10) 3px
+    );
+    opacity:0.5;
+  }
+
+  /* ============ TOP BAR ============ */
+  .pda-bar{
+    position:sticky; top:0; z-index:300;
+    background:linear-gradient(180deg, #0f120b 0%, #0b0d09 100%);
+    border-bottom:1px solid var(--panel-line);
+    padding:10px 20px;
+    display:flex; align-items:center; justify-content:space-between;
+    font-size:12px; letter-spacing:0.08em;
+    color:var(--bone-dim);
+  }
+  .pda-bar .tag{ color:var(--rad); }
+  .pda-bar .dot{
+    display:inline-block; width:7px; height:7px; border-radius:50%;
+    background:var(--rad); margin-right:6px;
+    box-shadow:0 0 6px var(--rad);
+    animation:pulse 2.2s ease-in-out infinite;
+  }
+  @keyframes pulse{ 0%,100%{opacity:1;} 50%{opacity:0.25;} }
+
+  .pda-bar .right{ display:flex; gap:22px; }
+  @media (max-width:640px){
+    .pda-bar .right{ display:none; }
+  }
+
+  /* ============ HERO ============ */
+  .hero{
+    position:relative;
+    padding:100px 20px 90px;
+    text-align:center;
+    overflow:hidden;
+    border-bottom:1px solid var(--panel-line);
+  }
+  .hero::before{
+    content:"";
+    position:absolute; inset:0;
+    background:
+      repeating-linear-gradient(135deg, transparent 0 18px, rgba(199,217,44,0.035) 18px 19px),
+      repeating-linear-gradient(45deg, transparent 0 18px, rgba(122,31,22,0.03) 18px 19px);
+    pointer-events:none;
+  }
+  .hazard-strip{
+    position:absolute; left:0; right:0; top:0; height:6px;
+    background:repeating-linear-gradient(135deg, var(--rad) 0 18px, #16180f 18px 36px);
+  }
+  .hazard-strip.bottom{ top:auto; bottom:0; }
+
+  .eyebrow{
+    color:var(--rad-dim); font-size:12px; letter-spacing:0.35em;
+    text-transform:uppercase; margin-bottom:22px;
+  }
+  .eyebrow::before{ content:"◈ "; color:var(--rad); }
+
+  h1.title{
+    font-family:'Oswald', sans-serif;
+    font-weight:700;
+    font-size:clamp(2.6rem, 8vw, 5.2rem);
+    letter-spacing:0.03em;
+    text-transform:uppercase;
+    margin:0;
+    color:var(--bone);
+    text-shadow:0 0 26px rgba(199,217,44,0.18);
+    line-height:1.02;
+  }
+  h1.title span{ color:var(--rad); }
+
+  .subtitle{
+    margin:22px auto 0;
+    max-width:560px;
+    color:var(--bone-dim);
+    font-size:14px;
+    line-height:1.7;
+  }
+
+  .readout{
+    margin:44px auto 0;
+    max-width:640px;
+    display:grid;
+    grid-template-columns:repeat(3,1fr);
+    border:1px solid var(--panel-line);
+    background:rgba(18,21,15,0.7);
+  }
+  .readout div{
+    padding:14px 10px;
+    border-right:1px solid var(--panel-line);
+    font-size:11px; letter-spacing:0.08em;
+  }
+  .readout div:last-child{ border-right:none; }
+  .readout .label{ color:var(--bone-dim); display:block; margin-bottom:6px; text-transform:uppercase; }
+  .readout .value{ color:var(--rad); font-size:14px; font-weight:700; }
+
+  /* ============ NAV / TOC ============ */
+  .toc-wrap{
+    background:var(--panel);
+    border-bottom:1px solid var(--panel-line);
+    padding:26px 20px;
+  }
+  .toc{
+    max-width:1080px; margin:0 auto;
+    display:flex; flex-wrap:wrap; gap:8px;
+    justify-content:center;
+  }
+  .toc a{
+    color:var(--bone-dim);
+    text-decoration:none;
+    font-size:11px;
+    letter-spacing:0.04em;
+    border:1px solid var(--panel-line);
+    padding:7px 12px;
+    transition:all 0.15s ease;
+    white-space:nowrap;
+  }
+  .toc a:hover, .toc a:focus-visible{
+    color:var(--void);
+    background:var(--rad);
+    border-color:var(--rad);
+    outline:none;
+  }
+
+  /* ============ MAIN ============ */
+  main{
+    max-width:880px;
+    margin:0 auto;
+    padding:70px 20px 120px;
+  }
+
+  .rule{
+    display:grid;
+    grid-template-columns:96px 1fr;
+    gap:28px;
+    padding:34px 0;
+    border-bottom:1px solid var(--panel-line);
+    scroll-margin-top:90px;
+  }
+  .rule:first-child{ padding-top:0; }
+  .rule:last-child{ border-bottom:none; }
+
+  .rule-num{
+    font-family:'Oswald', sans-serif;
+    font-size:2.6rem;
+    font-weight:600;
+    color:var(--panel-line);
+    line-height:1;
+    position:relative;
+  }
+  .rule.critical .rule-num{ color:rgba(122,31,22,0.55); }
+
+  .rule-body h2{
+    font-family:'Oswald', sans-serif;
+    font-size:1.35rem;
+    letter-spacing:0.02em;
+    text-transform:uppercase;
+    margin:0 0 6px;
+    color:var(--bone);
+  }
+  .rule-body .designator{
+    display:inline-block;
+    font-size:10px;
+    letter-spacing:0.12em;
+    color:var(--rad-dim);
+    border:1px solid var(--rad-dim);
+    padding:2px 8px;
+    margin-bottom:14px;
+    text-transform:uppercase;
+  }
+  .rule.critical .designator{
+    color:var(--blood-bright);
+    border-color:var(--blood-bright);
+  }
+
+  .rule-body p{
+    margin:0 0 12px;
+    font-size:14px;
+    line-height:1.75;
+    color:var(--bone-dim);
+  }
+  .rule-body p strong{ color:var(--bone); font-weight:500; }
+
+  .rule-body ul{
+    margin:0 0 14px;
+    padding-left:0;
+    list-style:none;
+  }
+  .rule-body ul li{
+    font-size:13.5px;
+    line-height:1.7;
+    color:var(--bone-dim);
+    padding-left:20px;
+    position:relative;
+  }
+  .rule-body ul li::before{
+    content:"›";
+    position:absolute; left:0; top:0;
+    color:var(--rad-dim);
+  }
+  .rule-body ul.deny li::before{ content:"✕"; color:var(--blood-bright); font-size:11px; }
+  .rule-body ul.allow li::before{ content:"✓"; color:var(--rad); font-size:11px; }
+
+  .callout{
+    margin-top:16px;
+    border-left:2px solid var(--rad-dim);
+    padding:10px 16px;
+    background:rgba(199,217,44,0.04);
+    font-size:13px;
+    color:var(--bone-dim);
+  }
+  .callout.warn{
+    border-left-color:var(--blood-bright);
+    background:rgba(122,31,22,0.08);
+  }
+  .callout em{ color:var(--rad); font-style:normal; }
+  .callout.warn em{ color:var(--blood-bright); }
+
+  /* ============ SIGNATURE: GOLDEN RULE TERMINAL ============ */
+  .terminal{
+    margin:90px 0 0;
+    border:1px solid var(--rad-dim);
+    background:#0d100a;
+    position:relative;
+  }
+  .terminal-head{
+    display:flex; justify-content:space-between; align-items:center;
+    padding:12px 18px;
+    border-bottom:1px solid var(--panel-line);
+    font-size:11px; letter-spacing:0.1em; color:var(--bone-dim);
+  }
+  .terminal-head .live{ color:var(--rad); }
+  .terminal-body{
+    padding:36px 26px 40px;
+    text-align:center;
+  }
+  .terminal-body .big{
+    font-family:'Oswald', sans-serif;
+    font-size:clamp(1.6rem,4.5vw,2.4rem);
+    text-transform:uppercase;
+    color:var(--bone);
+    margin:0 0 14px;
+    letter-spacing:0.02em;
+  }
+  .terminal-body .big span{ color:var(--rad); }
+  .terminal-body p{
+    max-width:520px; margin:0 auto; color:var(--bone-dim);
+    font-size:13.5px; line-height:1.8;
+  }
+  .cursor{
+    display:inline-block; width:8px; height:15px; background:var(--rad);
+    animation:blink 1s step-end infinite; vertical-align:middle; margin-left:4px;
+  }
+  @keyframes blink{ 50%{ opacity:0; } }
+
+  /* ============ FOOTER ============ */
+  footer{
+    border-top:1px solid var(--panel-line);
+    padding:34px 20px;
+    text-align:center;
+    font-size:11px;
+    letter-spacing:0.08em;
+    color:var(--bone-dim);
+  }
+  footer .rad-line{
+    width:120px; height:2px; margin:0 auto 18px;
+    background:repeating-linear-gradient(90deg, var(--rad) 0 8px, transparent 8px 16px);
+  }
+
+  ::selection{ background:var(--rad); color:var(--void); }
+
+  a{ color:var(--rad); }
+
+  /* back to top */
+  .top-link{
+    position:fixed; bottom:20px; right:20px; z-index:200;
+    width:42px; height:42px;
+    border:1px solid var(--rad-dim);
+    background:var(--panel);
+    color:var(--rad);
+    display:flex; align-items:center; justify-content:center;
+    text-decoration:none;
+    font-size:16px;
+    opacity:0.85;
+  }
+  .top-link:hover{ background:var(--rad); color:var(--void); }
+</style>
+</head>
+<body>
+
+<div class="grain"></div>
+<div class="scanlines"></div>
+
+<div class="pda-bar">
+  <div><span class="dot"></span><span class="tag">PDA://</span> return_to_the_zone.doctrine</div>
+  <div class="right">
+    <span>SIGNAL: <span style="color:var(--rad)">STABLE</span></span>
+    <span>FACTION_CHAT: <span style="color:var(--blood-bright)">ENCRYPTED</span></span>
+    <span>NLR_TIMER: 00:30:00</span>
+  </div>
+</div>
+
+<section class="hero">
+  <div class="hazard-strip"></div>
+  <div class="eyebrow">Server Doctrine — Read Before Entry</div>
+  <h1 class="title">Return to<br><span>the Zone</span></h1>
+  <p class="subtitle">A hardcore STALKER roleplay ruleset. No memes. No metagaming. No mercy for those who break character. Read it, live it, or don't cross the perimeter.</p>
+
+  <div class="readout">
+    <div><span class="label">Rule Set</span><span class="value">20 Articles</span></div>
+    <div><span class="label">Comms</span><span class="value">English Only</span></div>
+    <div><span class="label">Tone</span><span class="value">Hardcore RP</span></div>
+  </div>
+  <div class="hazard-strip bottom"></div>
+</section>
+
+<div class="toc-wrap">
+  <nav class="toc">
+    <a href="#r1">01 IC</a>
+    <a href="#r2">02 Fear RP</a>
+    <a href="#r3">03 No RDM</a>
+    <a href="#r4">04 No KOS</a>
+    <a href="#r5">05 NLR</a>
+    <a href="#r6">06 Metagaming</a>
+    <a href="#r7">07 Powergaming</a>
+    <a href="#r8">08 Combat Log</a>
+    <a href="#r9">09 Exploiting</a>
+    <a href="#r10">10 Voice</a>
+    <a href="#r11">11 Characters</a>
+    <a href="#r12">12 Robbery</a>
+    <a href="#r13">13 Torture</a>
+    <a href="#r14">14 Factions</a>
+    <a href="#r15">15 Safe Zones</a>
+    <a href="#r16">16 Radio</a>
+    <a href="#r17">17 Loot</a>
+    <a href="#r18">18 Staff</a>
+    <a href="#r19">19 Common Sense</a>
+    <a href="#r20">20 Golden Rule</a>
+  </nav>
+</div>
+
+<main>
+
+  <article class="rule" id="r1">
+    <div class="rule-num">01</div>
+    <div class="rule-body">
+      <span class="designator">Conduct</span>
+      <h2>Stay In Character</h2>
+      <p>You must remain in character at all times while connected to the server. OOC discussions belong in Discord or designated OOC channels only.</p>
+      <p>Your character should behave realistically according to the world of STALKER.</p>
+      <ul class="deny">
+        <li>Memes, internet slang, trolling, and modern references have no place in the Zone.</li>
+      </ul>
+    </div>
+  </article>
+
+  <article class="rule critical" id="r2">
+    <div class="rule-num">02</div>
+    <div class="rule-body">
+      <span class="designator">Fear RP</span>
+      <h2>Value Your Life</h2>
+      <p>Your character wants to survive. If someone has the advantage over you, <strong>act accordingly.</strong></p>
+      <ul class="deny">
+        <li>Don't charge multiple armed enemies because "it's a game."</li>
+        <li>Don't ignore injuries or life-threatening situations.</li>
+      </ul>
+      <div class="callout warn">Every fight should have <em>consequences</em>.</div>
+    </div>
+  </article>
+
+  <article class="rule critical" id="r3">
+    <div class="rule-num">03</div>
+    <div class="rule-body">
+      <span class="designator">Prohibited</span>
+      <h2>No Random Deathmatch (RDM)</h2>
+      <p>You may not kill another player without a valid in-character reason.</p>
+      <p><strong>Examples of valid reasons:</strong></p>
+      <ul class="allow">
+        <li>Self-defense</li>
+        <li>Protecting faction territory</li>
+        <li>Revenge after previous RP</li>
+        <li>Contract or bounty</li>
+        <li>Robbery gone wrong</li>
+        <li>Escalated hostile interaction</li>
+      </ul>
+      <div class="callout warn">Killing someone because you were bored is <em>not roleplay.</em></div>
+    </div>
+  </article>
+
+  <article class="rule critical" id="r4">
+    <div class="rule-num">04</div>
+    <div class="rule-body">
+      <span class="designator">Prohibited</span>
+      <h2>No Kill on Sight (KOS)</h2>
+      <p>Unless your faction is officially at war with another faction or the server lore specifically allows it:</p>
+      <ul class="allow">
+        <li>You must initiate hostile RP before opening fire.</li>
+        <li>Give the opposing player enough time to react.</li>
+      </ul>
+      <div class="callout">Ambushes are allowed only when they make sense in RP.</div>
+    </div>
+  </article>
+
+  <article class="rule" id="r5">
+    <div class="rule-num">05</div>
+    <div class="rule-body">
+      <span class="designator">System</span>
+      <h2>New Life Rule (NLR)</h2>
+      <p>When you die:</p>
+      <ul class="deny">
+        <li>You forget the events leading to your death.</li>
+        <li>You may not seek revenge based on information from your previous life.</li>
+        <li>You may not immediately return to the area where you died.</li>
+      </ul>
+      <div class="callout">Give the area at least <em>30 minutes</em> before returning, unless directed by staff.</div>
+    </div>
+  </article>
+
+  <article class="rule" id="r6">
+    <div class="rule-num">06</div>
+    <div class="rule-body">
+      <span class="designator">Knowledge</span>
+      <h2>No Metagaming</h2>
+      <p>Your character only knows what they learn in-game.</p>
+      <p><strong>Forbidden examples:</strong></p>
+      <ul class="deny">
+        <li>Using Discord information.</li>
+        <li>Watching someone's stream.</li>
+        <li>Using faction chats your character isn't part of.</li>
+        <li>Acting on information from previous lives.</li>
+      </ul>
+    </div>
+  </article>
+
+  <article class="rule" id="r7">
+    <div class="rule-num">07</div>
+    <div class="rule-body">
+      <span class="designator">Interaction</span>
+      <h2>No Powergaming</h2>
+      <p>Don't force RP onto others.</p>
+      <ul class="deny"><li>"I instantly knock you unconscious."</li></ul>
+      <ul class="allow"><li>"I attempt to strike you."</li></ul>
+      <div class="callout">Let both players roleplay the outcome realistically.</div>
+    </div>
+  </article>
+
+  <article class="rule" id="r8">
+    <div class="rule-num">08</div>
+    <div class="rule-body">
+      <span class="designator">Prohibited</span>
+      <h2>No Combat Logging</h2>
+      <p>Do not disconnect during:</p>
+      <ul class="deny">
+        <li>Hostile RP</li>
+        <li>Gunfights</li>
+        <li>Chases</li>
+        <li>Captivity</li>
+      </ul>
+      <div class="callout">If you crash, reconnect immediately.</div>
+    </div>
+  </article>
+
+  <article class="rule" id="r9">
+    <div class="rule-num">09</div>
+    <div class="rule-body">
+      <span class="designator">Prohibited</span>
+      <h2>No Exploiting</h2>
+      <p>Any abuse of game mechanics is prohibited, including:</p>
+      <ul class="deny">
+        <li>Duplication glitches</li>
+        <li>Terrain exploits</li>
+        <li>Third-person camera abuse (if disabled)</li>
+        <li>Bug abuse</li>
+        <li>Safe-zone abuse</li>
+        <li>Disconnect exploits</li>
+      </ul>
+      <div class="callout">Report bugs instead of abusing them.</div>
+    </div>
+  </article>
+
+  <article class="rule" id="r10">
+    <div class="rule-num">10</div>
+    <div class="rule-body">
+      <span class="designator">Comms</span>
+      <h2>Voice Communication</h2>
+      <ul class="allow">
+        <li>English is required during roleplay.</li>
+        <li>Working microphone required.</li>
+        <li>Speak naturally.</li>
+      </ul>
+      <ul class="deny">
+        <li>No music blasting.</li>
+        <li>No soundboards during RP.</li>
+      </ul>
+    </div>
+  </article>
+
+  <article class="rule" id="r11">
+    <div class="rule-num">11</div>
+    <div class="rule-body">
+      <span class="designator">Identity</span>
+      <h2>Realistic Characters</h2>
+      <p>Create believable survivors. Avoid:</p>
+      <ul class="deny">
+        <li>Super soldiers</li>
+        <li>Comic characters</li>
+        <li>Famous celebrities</li>
+        <li>Streamer personas</li>
+        <li>Anime characters</li>
+      </ul>
+      <div class="callout">You are just another stalker trying to survive.</div>
+    </div>
+  </article>
+
+  <article class="rule" id="r12">
+    <div class="rule-num">12</div>
+    <div class="rule-body">
+      <span class="designator">Economy</span>
+      <h2>Robbery Rules</h2>
+      <p>Robbery is part of the Zone. However:</p>
+      <ul class="allow">
+        <li>RP first.</li>
+        <li>Don't strip every item someone owns.</li>
+        <li>Leave victims enough equipment to continue playing.</li>
+      </ul>
+      <div class="callout">Robbery should create RP — not end it.</div>
+    </div>
+  </article>
+
+  <article class="rule critical" id="r13">
+    <div class="rule-num">13</div>
+    <div class="rule-body">
+      <span class="designator">Restricted</span>
+      <h2>Torture &amp; Hostages</h2>
+      <p>Allowed only when it serves RP. Not allowed:</p>
+      <ul class="deny">
+        <li>ERP</li>
+        <li>Graphic torture for entertainment</li>
+        <li>OOC harassment</li>
+      </ul>
+      <div class="callout warn">Keep scenes <em>believable</em>.</div>
+    </div>
+  </article>
+
+  <article class="rule" id="r14">
+    <div class="rule-num">14</div>
+    <div class="rule-body">
+      <span class="designator">Structure</span>
+      <h2>Faction Roleplay</h2>
+      <p>Official factions represent major forces in the Zone. Members must:</p>
+      <ul class="allow">
+        <li>Wear recognizable uniforms.</li>
+        <li>Follow faction hierarchy.</li>
+        <li>Stay consistent with faction ideology.</li>
+        <li>Avoid acting like mercenaries unless they actually are Mercenaries.</li>
+      </ul>
+    </div>
+  </article>
+
+  <article class="rule" id="r15">
+    <div class="rule-num">15</div>
+    <div class="rule-body">
+      <span class="designator">Zone</span>
+      <h2>Safe Zones</h2>
+      <p>Weapons remain holstered unless absolutely necessary. Inside Safe Zones:</p>
+      <ul class="deny">
+        <li>No robbery.</li>
+        <li>No kidnapping.</li>
+        <li>No executions.</li>
+        <li>No baiting people into leaving.</li>
+      </ul>
+      <div class="callout">Safe Zones are for RP.</div>
+    </div>
+  </article>
+
+  <article class="rule" id="r16">
+    <div class="rule-num">16</div>
+    <div class="rule-body">
+      <span class="designator">Comms</span>
+      <h2>Radio Communication</h2>
+      <p>Radios are not magic. You cannot:</p>
+      <ul class="deny">
+        <li>Speak to someone without a radio.</li>
+        <li>Hear conversations across the map.</li>
+        <li>Instantly alert your faction unless your character actually transmitted the message.</li>
+      </ul>
+    </div>
+  </article>
+
+  <article class="rule" id="r17">
+    <div class="rule-num">17</div>
+    <div class="rule-body">
+      <span class="designator">Economy</span>
+      <h2>Loot &amp; Gear</h2>
+      <p>This is Hardcore STALKER. Expect:</p>
+      <ul class="allow">
+        <li>Scarcity.</li>
+        <li>Limited ammunition.</li>
+        <li>Expensive medicine.</li>
+        <li>Dangerous travel.</li>
+      </ul>
+      <div class="callout">Gear should feel valuable.</div>
+    </div>
+  </article>
+
+  <article class="rule" id="r18">
+    <div class="rule-num">18</div>
+    <div class="rule-body">
+      <span class="designator">Authority</span>
+      <h2>Respect Staff</h2>
+      <p>If an administrator intervenes:</p>
+      <ul class="allow">
+        <li>Follow instructions.</li>
+        <li>Discuss disagreements afterward in Discord.</li>
+      </ul>
+      <ul class="deny">
+        <li>Do not argue during active situations.</li>
+      </ul>
+    </div>
+  </article>
+
+  <article class="rule" id="r19">
+    <div class="rule-num">19</div>
+    <div class="rule-body">
+      <span class="designator">Principle</span>
+      <h2>Common Sense</h2>
+      <p>No rulebook can cover every situation. Ask yourself:</p>
+      <div class="callout">"Would a real person in the Zone realistically do this?"</div>
+      <p style="margin-top:14px;">If the answer is no — don't do it.</p>
+      <ul class="deny" style="margin-top:14px;">
+        <li>OOC harassment and racial slurs of any kind are strictly not allowed, in-character excuses will not be accepted.</li>
+      </ul>
+      <div class="callout warn">This is a zero-tolerance policy. Violations result in immediate action from staff.</div>
+    </div>
+  </article>
+
+  <article class="rule" id="r20">
+    <div class="rule-num">20</div>
+    <div class="rule-body">
+      <span class="designator">Doctrine</span>
+      <h2>The Golden Rule</h2>
+      <p>Roleplay is more important than winning. Losing a fight can create a better story than winning one.</p>
+    </div>
+  </article>
+
+  <div class="terminal">
+    <div class="terminal-head">
+      <span>PDA_LOG // final_transmission.txt</span>
+      <span class="live">● LIVE</span>
+    </div>
+    <div class="terminal-body">
+      <p class="big">Your goal is not to become<br>the richest <span>stalker</span>.</p>
+      <p>Your goal is to become a memorable one<span class="cursor"></span></p>
+    </div>
+  </div>
+
+</main>
+
+<footer>
+  <div class="rad-line"></div>
+  RETURN TO THE ZONE — HARDCORE STALKER ROLEPLAY<br>
+  Stay sharp. Stay in character. Stay alive.
+</footer>
+
+<a href="#top" class="top-link" aria-label="Back to top">↑</a>
+
+</body>
+</html>
